@@ -16,6 +16,7 @@ const confirmActivityPreferences = require('../util/confirmActivityPrefs');
 const { requestSendPushNotification } = require('../util/sendNotification');
 const fetchFoodDataFromAPI = require('../util/fetchFoodDataFromAPI');
 const generateUniqueId = require('../util/uniqueId');
+const { systemThemes, freeSystemThemes } = require('../util/systemThemes');
 
 function validateUsername(username) {
     if (username === 'YOU') return "Username cannot be 'YOU'";
@@ -1010,11 +1011,38 @@ router.post('/saveexercise', authToken, async (req, res) => {
     }
 });
 
+router.post('/updatesystemtheme', authToken, async (req, res) => {
+    try {
+        const user = await User.findById(req.userId);
+        if (!user) return res.json({status: "error", message: "User not found"});
+        const {systemTheme} = req.body;
+        if (!systemThemes.has(systemTheme)) {
+            return res.status(400).json({status: "error", message: "Invalid system theme"});
+        }
+        if (!user.premium && !freeSystemThemes.has(systemTheme)) {
+            return res.status(403).json({status: "error", message: "Premium is required for this theme"});
+        }
+
+        user.extraDetails = user.extraDetails || {};
+        user.extraDetails.preferences = user.extraDetails.preferences || {};
+        user.extraDetails.preferences.systemTheme = systemTheme;
+        user.markModified("extraDetails");
+        await user.save();
+        return res.json({status: "success", systemTheme});
+    } catch(err) {
+        console.error(err);
+        return res.status(500).json({status: "error", message: "Failed to update system theme"});
+    }
+});
+
 router.post('/setpreference', authToken, async (req, res) => {
     try {
         const user = await User.findById(req.userId);
         if (!user) return res.json({status: "error", message: "User not found"});
         const {key, value} = req.body;
+        if (key === "systemTheme") {
+            return res.status(400).json({status: "error", message: "Use the system theme route"});
+        }
         user.extraDetails.preferences[key] = value;
         user.markModified("extraDetails");
         await user.save();

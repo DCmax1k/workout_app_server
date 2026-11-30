@@ -29,6 +29,7 @@ const User = require('./models/User');
 const Activity = require('./models/Activity');
 const setupSocket = require('./socket');
 const getUserInfo = require('./util/getUserInfo');
+const { normalizeSystemTheme } = require('./util/systemThemes');
 
 const friendIdToInfo = async (ids) => {
     return await Promise.all(ids.map(async f => {
@@ -319,7 +320,16 @@ app.post('/auth', authToken, async (req, res) => {
         const todayStr = now.toISOString().split('T')[0];
         if (!u.extraDetails) u.extraDetails = {};
         if (!u.extraDetails.ai) u.extraDetails.ai = {};
+        if (!u.extraDetails.preferences) u.extraDetails.preferences = {};
         let aiCreditsChanged = false;
+        const normalizedSystemTheme = normalizeSystemTheme(
+            u.extraDetails.preferences.systemTheme,
+            u.premium
+        );
+        if (u.extraDetails.preferences.systemTheme !== normalizedSystemTheme) {
+            u.extraDetails.preferences.systemTheme = normalizedSystemTheme;
+            aiCreditsChanged = true;
+        }
         const aiImageUsage = u.extraDetails.ai.image ?? {credits: 10, lastReset: now.getTime(), used: 0};
         const lastResetDateImage = new Date(aiImageUsage.lastReset).toISOString().split('T')[0];
         // Reset AI image credits
