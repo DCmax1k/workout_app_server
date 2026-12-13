@@ -28,6 +28,31 @@ function validateUsername(username) {
     return 'success';
 }
 
+async function addActivityPeopleDetails(activities) {
+    const allPeopleDetails = {};
+    return Promise.all(activities.map(async activity => {
+        const act = activity.toObject();
+        const peopleDetails = {};
+
+        await Promise.all(act.people.map(async personId => {
+            if (peopleDetails[personId]) return;
+            if (allPeopleDetails[personId]) {
+                peopleDetails[personId] = allPeopleDetails[personId];
+                return;
+            }
+
+            const person = await User.findById(personId);
+            if (!person) return;
+
+            const personInfo = {...getUserInfo(person), userId: personId};
+            peopleDetails[personId] = personInfo;
+            allPeopleDetails[personId] = personInfo;
+        }));
+
+        return {...act, peopleDetails};
+    }));
+}
+
 
 // Upload user data. Each key and value pair are set in db, not synced
 router.post('/uploaddata', authToken, async (req, res) => {
@@ -171,6 +196,47 @@ router.post('/editprofile', authToken, async (req, res) => {
 })
 
 
+router.post('/infiniteactivityscroll', authToken, async (req, res) => {
+    try {
+        const {cursor} = req.body;
+        const requestedLimit = Number(req.body.limit ?? 10);
+        if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 50) {
+            return res.status(400).json({status: "error", message: "Invalid activity page size"});
+        }
+
+        const query = {people: req.userId};
+        if (cursor) {
+            const cursorTimestamp = new Date(cursor.timestamp);
+            const validId = typeof cursor.id === 'string' && /^[a-f\d]{24}$/i.test(cursor.id);
+            if (Number.isNaN(cursorTimestamp.getTime()) || !validId) {
+                return res.status(400).json({status: "error", message: "Invalid activity cursor"});
+            }
+
+            query.$or = [
+                {timestamp: {$lt: cursorTimestamp}},
+                {timestamp: cursorTimestamp, _id: {$lt: cursor.id}},
+            ];
+        }
+
+        const page = await Activity.find(query)
+            .sort({timestamp: -1, _id: -1})
+            .limit(requestedLimit + 1);
+        const hasMore = page.length > requestedLimit;
+        const activities = await addActivityPeopleDetails(page.slice(0, requestedLimit));
+        const lastActivity = activities[activities.length - 1];
+
+        return res.json({
+            status: "success",
+            activities,
+            hasMore,
+            nextCursor: lastActivity ? {timestamp: lastActivity.timestamp, id: lastActivity._id} : null,
+        });
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({status: "error", message: "Unable to load activity"});
+    }
+});
+
 
 router.post('/requestactivity', authToken, async (req, res) => {
     try {
@@ -262,6 +328,8 @@ router.post('/requestactivity', authToken, async (req, res) => {
         console.error(err);
     }
 });
+
+
 
 router.post('/logpastworkout', authToken, async (req, res) => {
     try {

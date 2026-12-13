@@ -284,8 +284,8 @@ app.post('/auth', authToken, async (req, res) => {
         // ];
 
         const rawRecentActivity = await Activity.find({people: req.userId})
-        .sort({ timestamp: -1 })
-        .limit(20);
+        .sort({ timestamp: -1, _id: -1 })
+        .limit(10);
         // For optimization, save people that have already been searched when going thru people in activity
         const allPeopleDetails = {};
 
