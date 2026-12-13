@@ -195,6 +195,39 @@ router.post('/editprofile', authToken, async (req, res) => {
     }
 })
 
+router.post('/setnickname', authToken, async (req, res) => {
+    try {
+        const user = await User.findById(req.userId);
+        if (!user) return res.json({status: "error", message: "User not found"});
+        if (!user.premium) return res.json({status: "error", message: "Premium is required to set friend nicknames"});
+
+        const {friendId, nickname} = req.body;
+        if (typeof friendId !== "string" || !friendId.trim() || typeof nickname !== "string") {
+            return res.json({status: "error", message: "A friend and nickname are required"});
+        }
+        const normalizedNickname = nickname.trim();
+        if (Array.from(normalizedNickname).length > 16) {
+            return res.json({status: "error", message: "Nicknames cannot be longer than 16 characters"});
+        }
+
+        const normalizedFriendId = friendId.trim();
+        if (!user.friends.some(id => String(id) === normalizedFriendId)) {
+            return res.json({status: "error", message: "User is not your friend"});
+        }
+
+        user.extraDetails = user.extraDetails || {};
+        user.extraDetails.friendsNicknames = user.extraDetails.friendsNicknames || {};
+        user.extraDetails.friendsNicknames[normalizedFriendId] = {nickname: normalizedNickname};
+        user.markModified("extraDetails");
+        await user.save();
+
+        return res.json({status: "success"});
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({status: "error", message: "Failed to save nickname"});
+    }
+});
+
 
 router.post('/infiniteactivityscroll', authToken, async (req, res) => {
     try {
