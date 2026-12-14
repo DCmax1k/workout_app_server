@@ -347,7 +347,7 @@ router.post('/requestactivity', authToken, async (req, res) => {
             if (sendNoti) {
                 const pushTokens = friend.pushTokens;
                 if (pushTokens.length === 0) return;
-                const title = `${user.username}`;
+                const title = friend.extraDetails?.friendsNicknames[user._id].nickname || `${user.username}`;
                 const messageBody = showAchievement ? `Just achieved a new milestone!` : activityData.type === "complete_workout" ? `Just completed a workout!` : `Just shared an activity!`;
                 requestSendPushNotification(pushTokens, title, messageBody, {type: "activity", activityId: newActivity._id});
 
@@ -485,7 +485,8 @@ router.post('/activityreact', authToken, async (req, res) => {
                 activity.reationNotificationsSent = [...activity.reationNotificationsSent, req.userId];
                 await activity.save();
                 const pushTokens = owner.pushTokens;
-                requestSendPushNotification(pushTokens, "New Activity Reaction", `${user.username} just reacted to your activity!`, {type: "activity_reaction", activityId: activity._id});
+                const name = owner.extraDetails?.friendsNicknames[user._id]?.nickname || user.username;
+                requestSendPushNotification(pushTokens, "New Activity Reaction", `${name} just reacted to your activity!`, {type: "activity_reaction", activityId: activity._id});
             }
         }
 
