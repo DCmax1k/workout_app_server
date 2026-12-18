@@ -395,12 +395,54 @@ app.post('/auth', authToken, async (req, res) => {
             premiumSubscription: user.premiumSubscription,
         }
 
+        
+
         // Testing functions - Fake delay, or error status
         //await new Promise(resolve => setTimeout(resolve, 5000));
         //return res.json({status: 'error', message: "Testing error message that is super long to test the alert notification that I made yesterday!"});
+        const sixMonthsAgo = new Date(now);
+        const cutoffDay = now.getDate();
+        sixMonthsAgo.setDate(1);
+        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+        sixMonthsAgo.setDate(Math.min(
+            cutoffDay,
+            new Date(sixMonthsAgo.getFullYear(), sixMonthsAgo.getMonth() + 1, 0).getDate()
+        ));
+        sixMonthsAgo.setHours(0, 0, 0, 0);
+
+        const consumedMeals = Object.fromEntries(
+            Object.entries(user.consumedMeals || {}).filter(([dateKey]) => {
+                const match = /^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])\/(\d{4})$/.exec(dateKey);
+                if (!match) return false;
+                const [, month, day, year] = match;
+                const date = new Date(Number(year), Number(month) - 1, Number(day));
+                return date.getFullYear() === Number(year)
+                    && date.getMonth() === Number(month) - 1
+                    && date.getDate() === Number(day)
+                    && date >= sixMonthsAgo
+                    && date <= now;
+            })
+        );
+        const completedExercises = Object.fromEntries(
+            Object.entries(user.completedExercises || {})
+                .map(([exerciseId, entries]) => [
+                    exerciseId,
+                    (Array.isArray(entries) ? entries : []).filter(exercise =>
+                        Number.isFinite(exercise?.date)
+                        && exercise.date >= sixMonthsAgo.getTime()
+                        && exercise.date <= now.getTime()
+                    ),
+                ])
+                .filter(([, entries]) => entries.length > 0)
+        );
         const fullLocalUser = {
             recentActivity,
-            ...{...user, pastWorkouts: user.pastWorkouts.slice(0, 50)},
+            ...{
+                ...user,
+                pastWorkouts: user.pastWorkouts.slice(0, 50),
+                consumedMeals,
+                completedExercises,
+            },
             tracking: {
                 ...user.tracking,
                 visibleWidgets: user.tracking?.visibleWidgets ?? ["nutrition"],
