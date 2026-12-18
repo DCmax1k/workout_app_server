@@ -447,7 +447,7 @@ router.post("/submitconfiguration", authToken, async (req, res) => {
     }
 });
 
-// View user data route
+// View user data route for debugging purposes.
 router.get("/viewuserdata", authToken, async (req, res) => {
     try {
         const admin = await User.findById(req.userId);
@@ -455,7 +455,7 @@ router.get("/viewuserdata", authToken, async (req, res) => {
             return res.status(403).json({ status: 'error', message: 'Not admin.' });
         }
         const { userId } = req.query;
-        const user = await User.findById(userId);
+        const user = await User.findById(userId, {username: 1, email: 1, name: 1, rank: 1, verifyEmailCode: 1, rank: 1, premium: 1, friendRequests: 1, friendsAdded: 1, friends: 1, trouble: 1, googleId: 1, appleId: 1, lastOnline: 1, dateJoined: 1, schedule: 1 , settings: 1, usernameDecoration: 1, extraDetails: 1, premiumSubscription: 1, forgotPassword: 1, authCount: 1, pushToken: 1, pushTokens: 1, }) // Only return selected fields
 
         if (!user) {
             return res.status(404).json({ status: 'error', message: 'User not found.' });
